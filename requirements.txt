@@ -1,0 +1,56 @@
+# GD2P Python dependencies (pip-installable subset).
+#
+# IMPORTANT: This file does NOT cover the full environment. Several core
+# dependencies require special index URLs, source builds, or manual downloads
+# and MUST be installed first by following docs/installation.md, in order:
+#   - torch / torchvision  (CUDA 11.8 wheels, via --extra-index-url)
+#   - pytorch3d            (prebuilt wheel or source build)
+#   - kaolin               (source build from github.com/tylerlum/kaolin)
+#   - isaacgym             (manual download from developer.nvidia.com/isaac-gym)
+#   - curobo               (source build from github.com/tylerlum/curobo)
+#   - bps                  (pip install git+https://github.com/sergeyprokudin/bps)
+#
+# After those are installed, install the rest with:
+#   pip install -r requirements.txt
+#   pip install -e .
+
+# Compatibility pin required by isaacgym (np.float removed in numpy>=1.24)
+numpy==1.23.5
+
+# Main functionality
+pypose
+tyro
+wandb
+pytorch_kinematics
+arm_pytorch_utilities
+urdf_parser_py
+pybullet
+torchviz
+transforms3d
+trimesh
+scipy
+networkx
+rtree
+torchinfo
+positional_encodings
+diffusers
+open3d
+h5py
+joblib
+
+# Plotting and visualization
+matplotlib
+plotly
+kaleido
+pyglet<2
+
+# Debugging and development
+rich
+ipdb
+jupyterlab
+jupytext
+pandas
+black
+clean_loop_timer
+isaacgym_stubs
+localscope
