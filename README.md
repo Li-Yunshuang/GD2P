@@ -106,7 +106,7 @@ python gd2p/pushing_motion_planning/utils/render_rollout.py \
 
 ## Model Training
 
-We release pre-trained diffusion checkpoints for both Allegro and LEAP hand (see [download](docs/download.md)). To train your own BPS-conditioned diffusion sampler on the generated data:
+We release a pre-trained diffusion checkpoint for the Allegro hand (see [download](docs/download.md)). To train your own BPS-conditioned diffusion sampler on the generated data:
 ```
 # 1. Build the BPS pushing dataset (.h5) from sim point clouds + evaluated grasp configs
 python gd2p/generative_model/scripts/create_pushing_dataset.py

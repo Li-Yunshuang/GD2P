@@ -1,6 +1,6 @@
 # Download
 
-Download the object meshes (`meshdata`) and the evaluated pushing/pulling hand-pose datasets (Allegro and LEAP) from:
+Download the object meshes (`meshdata`) and the evaluated pushing/pulling hand-pose dataset (Allegro) from:
 [**Google Drive**](https://drive.google.com/drive/folders/1c0y4Uhz9P-O8kP2tcMqsLbPsF8Gx1p4Z?usp=sharing)
 
 > **Note:** The full dataset is large, so components can be downloaded selectively. The sections below describe the components and their on-disk formats. The format reference at the bottom does not depend on hosting and is useful for working with the data right away.
@@ -10,25 +10,30 @@ Download the object meshes (`meshdata`) and the evaluated pushing/pulling hand-p
 The release will provide the following, hosted externally (the full dataset is large, so components can be downloaded selectively):
 
 - **`meshdata`** — the object meshes (needed for all dataset generation and motion planning).
-- **`final_evaled_grasp_config_dicts`** — evaluated pre-contact hand poses with success labels (Allegro and LEAP).
-- **`point_clouds`** — object point clouds captured from the Isaac Gym cameras (used to compute BPS features).
-- **`bps_pushing_dataset`** — the BPS-conditioned `.h5` datasets (`train`/`val`/`test`) consumed directly by the diffusion training script.
-- **`bps_sampler_model`** — a pre-trained diffusion sampler checkpoint for generating pushing/pulling hand poses.
+- **`augmented_grasp_config_dicts_1p3M`** — the released hand-pose dataset: **~1.3M successful Allegro pre-contact hand poses** (`train`/`val`/`test`), produced by 10× augmenting every simulation-successful (`y_pick`) pose.
+- **`object_code_and_scales*.txt`** — object-scale manifests defining the train/val/test split (one `<object_code>_<scale>` per line; each split list matches its pose directory exactly).
+- **`bps_sampler_model`** — a pre-trained Allegro diffusion sampler checkpoint for generating pushing/pulling hand poses.
+
+The object point clouds and the prebuilt BPS `.h5` training files are **not** part of this release; to train the sampler, BPS-encode the released poses with per-object point clouds via `gd2p/generative_model/scripts/create_pushing_dataset.py` (see the [dataset generation](dataset_generation.md) docs for capturing point clouds).
 
 A small test subset (`test_meshdata`, a handful of objects) is included for quickly trying the pipeline end-to-end.
 
 ## Dataset Details
 
-### final_evaled_grasp_config_dicts
+### augmented_grasp_config_dicts_1p3M
 
-Directory structure:
+The released hand-pose dataset (Allegro), one `.npy` per object-scale instance, split by object:
 
 ```
-final_evaled_grasp_config_dicts
-├── <object_code_and_scale_str>.npy
-├── <object_code_and_scale_str>.npy
-└── ...
+augmented_grasp_config_dicts_1p3M
+├── train/   6,774 objects, 1,158,560 poses
+│   ├── <object_code_and_scale_str>.npy
+│   └── ...
+├── val/       236 objects,     4,704 poses
+└── test/    2,672 objects,    46,325 poses     # total: 1,209,589 poses
 ```
+
+Every pose is simulation-successful by `y_pick` (see labels below), then 10× augmented with small perturbations (rotation ≤ 2.5°, translation ≤ 0.005 m, joint ≤ 0.05 rad; Halton sampling) that are assumed to preserve success. The dataset is therefore already the **successful set** — no filtering is needed to obtain successful poses (`y_pick == 1` for all); filter `y_PGS == 1` for the stricter collision-free subset. The split is defined by the `object_code_and_scales*.txt` manifests, and only objects with at least one successful pose are included.
 
 Our definition of hand poses (precision grasps) from the paper:
 
@@ -85,7 +90,10 @@ Same as the grasp config dict, plus the simulation labels:
 evaled_grasp_config_dict['y_PGS'].shape == (batch_size,)
 evaled_grasp_config_dict['y_pick'].shape == (batch_size,)
 evaled_grasp_config_dict['y_coll'].shape == (batch_size,)
+evaled_grasp_config_dict['object_states_before_grasp'].shape == (batch_size, 1, 13)
 ```
+
+`object_states_before_grasp` is the object's resting state before the push (position 3 + quaternion 4 + linear/angular velocity 6). The released `augmented_grasp_config_dicts_1p3M` files carry all of the above keys.
 
 #### Hand Poses in Neural Networks
 
@@ -123,9 +131,13 @@ Objects are:
 
 ### point_clouds
 
+> Not included in this release — regenerate via the dataset-generation pipeline.
+
 Object point clouds captured from cameras inside the Isaac Gym simulation (saved as `.npy`). They are encoded into BPS features by `gd2p/generative_model/scripts/create_pushing_dataset.py`, which writes the `bps_pushing_dataset` `.h5` files.
 
 ### bps_pushing_dataset
+
+> Not included in this release — build it from the released poses + point clouds with `create_pushing_dataset.py`.
 
 The BPS-conditioned datasets consumed by `train_bps_sampler_pushing_model.py`:
 
@@ -142,10 +154,11 @@ Each `.h5` stores the compact hand-pose vectors (`/grasps`), the per-object BPS 
 
 ### bps_sampler_model
 
-The pre-trained diffusion sampler checkpoint:
+The pre-trained Allegro diffusion sampler checkpoint:
 
 ```
 bps_sampler_model
-└── <datetime>
-    └── <filename>.pth
+└── ckpt_75_0.16981989015058607.pth
 ```
+
+The checkpoint filename encodes the training epoch and validation loss (`ckpt_<epoch>_<val_loss>.pth`). It is a 4-element list `[model_state_dict, optimizer_state_dict, epoch, training_step]`; load the model with `state_dict = torch.load(ckpt); model.load_state_dict(state_dict[0])` (see `test_bps_sampler_pushing_model.py`).
